@@ -218,6 +218,7 @@ button:disabled{opacity:.65;cursor:wait}
 
 /* Aplicativos separados: a camada visual não substitui as regras do Firebase. */
 body.app-cliente #motorista,body.app-cliente #admin{display:none!important}
+body.app-cliente #home{display:none!important}
 body.app-cliente .capa-motorista{display:none!important}
 body.app-motorista #home,body.app-motorista #cliente,body.app-motorista #orcamento,body.app-motorista #clienteViagem,body.app-motorista #avaliacaoModal,body.app-motorista #admin{display:none!important}
 body.app-motorista .conta-flutuante{display:none!important}
@@ -383,8 +384,8 @@ body.app-motorista #roleClienteBtn{display:none!important}
 <section id="acesso" class="hidden">
 <div class="card acesso-card">
   <h2>🔐 Acesso FreteGo</h2>
-  <p style="color:var(--text-muted);font-size:14px;margin-bottom:8px">Acesso exclusivo para motoristas cadastrados e aprovados no FreteGo.</p>
-  <div class="info" style="margin:10px 0 14px">🚚 Aplicativo do Motorista</div>
+  <p style="color:var(--text-muted);font-size:14px;margin-bottom:8px">Entre ou crie uma conta para acessar os recursos do seu aplicativo FreteGo.</p>
+  <div class="info" style="margin:10px 0 14px">Acesso ao aplicativo</div>
   <div id="acessoLogin">
     <label>E-mail</label><input id="acessoEmail" type="email" placeholder="seuemail@exemplo.com" autocomplete="email">
     <label>Senha</label><input id="acessoSenha" type="password" placeholder="Sua senha" autocomplete="current-password">
@@ -454,8 +455,8 @@ body.app-motorista #roleClienteBtn{display:none!important}
           <button class="secondary" onclick="abrirHistoricoCliente()" style="width:auto;margin:0">📋 Meus Fretes</button>
           <button class="secondary" onclick="sairCliente()" style="width:auto;margin:0">🚪 Sair</button>
         </div>
+        </div>
       </div>
-    </div>
 
     <div id="clienteHistorico" class="card hidden" style="margin:0 0 16px 0;box-shadow:none;border:1px solid #e5e7eb;">
       <h3>📋 Meus pedidos</h3>
@@ -465,7 +466,6 @@ body.app-motorista #roleClienteBtn{display:none!important}
 
     <div class="trust-line" aria-label="Benefícios do FreteGo"><span>🛡️ Segurança</span><span>⚡ Agilidade</span><span>⭐ Avaliações</span></div>
   </div>
-
   <div id="clienteSolicitacao">
   <div id="clienteServicosEscolha">
   <h2>Selecione o Serviço</h2>
@@ -746,18 +746,26 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 const functions = firebase.app().functions("us-central1");
-const APP_MODE = "motorista";
-
+const APP_MODE = (()=>{
+  const app = new URLSearchParams(window.location.search).get("app");
+  const path = window.location.pathname.split("/").pop().toLowerCase();
+  if(app === "cliente" || path === "cliente.html") return "cliente";
+  if(app === "admin" || path === "admin.html") return "admin";
+  return "motorista";
+})();
+document.body.classList.remove("app-cliente","app-motorista","app-admin");
+document.body.classList.add(`app-${APP_MODE}`);
+const appTitulos = {cliente:"FreteGo Cliente",motorista:"FreteGo Motorista",admin:"FreteGo Administrativo"};
+document.title = appTitulos[APP_MODE];
+const tituloHeader = document.querySelector("#appHeader h1"); if(tituloHeader) tituloHeader.textContent = APP_MODE === "cliente" ? "📦 FreteGo Cliente" : APP_MODE === "admin" ? "🛡️ FreteGo Administrativo" : "🚚 FreteGo Motorista";
 const TAXA_PLATAFORMA = 0.10; // 10% nas corridas do FreteGo e nas entregas originadas no Perto
-
 let frete=null, rota=null, mapa=null, mapaCliente=null, online=false, countDest=1;
 let clienteOrderId = localStorage.getItem("fretego_cliente_order_id") || null;
 let driverOrderId = localStorage.getItem("fretego_driver_order_id") || null;
-
 let clienteUser = null;
 let papelAuth = "cliente";
 let adminListenerCorridas = null;
-// A autorização administrativa é validada pelo papel no Firestore e pelas regras do servidor.
+// A interface oculta áreas por perfil; as regras do Firestore devem impor a autorização real no servidor.
 let listenerCliente = null;
 let listenerHistoricoCliente = null;
 let listenerDriverList = null;
@@ -2251,8 +2259,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   carregarMotorista();
   if(clienteOrderId) ouvirPedidoCliente(clienteOrderId);
 });
-if(APP_MODE!=="cliente") setTimeout(()=>{if(!auth.currentUser)abrirAcesso();},0);
-else if(auth.currentUser) setTimeout(()=>{if(!$("cliente").classList.contains("hidden"))cliente();},0);
+if(APP_MODE === "cliente") setTimeout(()=>cliente(),0);
+else setTimeout(()=>{if(!auth.currentUser)abrirAcesso();},0);
 </script>
 </body>
 </html>
