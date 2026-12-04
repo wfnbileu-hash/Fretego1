@@ -621,6 +621,7 @@ body.app-motorista #roleClienteBtn{display:none!important}
     <button onclick="carregarAdmin('motoristas')">🚚 Motoristas</button>
     <button onclick="carregarAdmin('clientes')">👤 Clientes</button>
     <button onclick="carregarAdmin('comissoes')">💰 Comissões</button>
+    <button onclick="carregarAdmin('tarifas')">💲 Tabelas de valores</button>
   </div>
   <div id="adminConteudo"><div class="info">Carregando central...</div></div>
 </div>
@@ -757,8 +758,10 @@ document.body.classList.remove("app-cliente","app-motorista","app-admin");
 document.body.classList.add(`app-${APP_MODE}`);
 const appTitulos = {cliente:"FreteGo Cliente",motorista:"FreteGo Motorista",admin:"FreteGo Administrativo"};
 document.title = appTitulos[APP_MODE];
-const tituloHeader = document.querySelector("#appHeader h1"); if(tituloHeader) tituloHeader.textContent = APP_MODE === "cliente" ? "📦 FreteGo Cliente" : APP_MODE === "admin" ? "🛡️ FreteGo Administrativo" : "🚚 FreteGo Motorista";
+const tituloHeader=document.querySelector("#appHeader h1");if(tituloHeader)tituloHeader.textContent=APP_MODE==="cliente"?"📦 FreteGo Cliente":APP_MODE==="admin"?"🛡️ FreteGo Administrativo":"🚚 FreteGo Motorista";
 const TAXA_PLATAFORMA = 0.10; // 10% nas corridas do FreteGo e nas entregas originadas no Perto
+const TARIFAS_PADRAO={corrida:{base:5,porKm:2.2,porMinuto:0.30,minimo:8,paradaExtra:10},frete:{porKm:{moto:1.5,carro:2,utilitario:2.8,van:3.5,caminhao:5},minimo:{moto:10,carro:15,utilitario:25,van:40,caminhao:80},paradaExtra:10},dedicado:{porHora:35}};
+let tarifas={...TARIFAS_PADRAO};
 let frete=null, rota=null, mapa=null, mapaCliente=null, online=false, countDest=1;
 let clienteOrderId = localStorage.getItem("fretego_cliente_order_id") || null;
 let driverOrderId = localStorage.getItem("fretego_driver_order_id") || null;
@@ -1094,16 +1097,60 @@ async function carregarAdminResumo(){
     $("admOnline").textContent=m.docs.filter(x=>x.data().online===true).length;
   }catch(e){$("adminConteudo").innerHTML='<div class="info">Não foi possível carregar a central. Verifique as regras do Firestore.</div>';}
 }
+async function carregarTarifasFirestore(){
+  try{
+    const snap=await db.collection("configuracoes").doc("tarifas").get();
+    const salvo=snap.exists?snap.data():{};
+    tarifas={
+      corrida:{...TARIFAS_PADRAO.corrida,...(salvo.corrida||{})},
+      frete:{...TARIFAS_PADRAO.frete,...(salvo.frete||{}),porKm:{...TARIFAS_PADRAO.frete.porKm,...(salvo.frete?.porKm||{})},minimo:{...TARIFAS_PADRAO.frete.minimo,...(salvo.frete?.minimo||{})}},
+      dedicado:{...TARIFAS_PADRAO.dedicado,...(salvo.dedicado||{})}
+    };
+  }catch(e){console.warn("Não foi possível carregar tarifas; usando valores padrão.",e);}
+  aplicarTarifasNaInterface();
+  return tarifas;
+}
+function dinheiroTarifa(v){return Number(v||0).toFixed(2).replace(".",",");}
+function aplicarTarifasNaInterface(){
+  const parada=document.getElementById("btnAddDestino");
+  if(parada){const tipo=document.getElementById("modalidade")?.value;const valor=tipo==="passageiro"?tarifas.corrida.paradaExtra:tarifas.frete.paradaExtra;parada.textContent=`➕ Adicionar Parada Extra (+ R$ ${dinheiroTarifa(valor)})`;}
+  const horas=document.getElementById("horasDedicado");
+  if(horas)Array.from(horas.options).forEach(o=>{o.textContent=`⏱️ ${o.value} Hora${o.value==="1"?"":"s"}${o.value==="4"?" (Meio Período)":o.value==="8"?" (Diária Completa)":""} — R$ ${dinheiroTarifa(Number(o.value)*tarifas.dedicado.porHora)}`;});
+  const lbl=document.querySelectorAll("#boxDedicado label")[2];
+  if(lbl)lbl.textContent=`Período de Contratação (R$ ${dinheiroTarifa(tarifas.dedicado.porHora)}/hora)`;
+}
+function campoTarifa(id,label,value){return `<label for="${id}">${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${Number(value)}" inputmode="decimal">`;}
+async function salvarTarifasAdmin(){
+  if(!auth.currentUser)return;
+  const ids=["tarifaCorridaBase","tarifaCorridaKm","tarifaCorridaMinuto","tarifaCorridaMinimo","tarifaCorridaParada","tarifaFreteMotoKm","tarifaFreteMotoMin","tarifaFreteCarroKm","tarifaFreteCarroMin","tarifaFreteUtilitarioKm","tarifaFreteUtilitarioMin","tarifaFreteVanKm","tarifaFreteVanMin","tarifaFreteCaminhaoKm","tarifaFreteCaminhaoMin","tarifaFreteParada","tarifaDedicadoHora"];
+  const valores={};
+  for(const id of ids){const el=document.getElementById(id),n=Number(el?.value);if(!el||el.value.trim()===""||!Number.isFinite(n)||n<0){alert("Preencha todos os valores com números iguais ou maiores que zero.");el?.focus();return;}valores[id]=n;}
+  const novo={corrida:{base:valores.tarifaCorridaBase,porKm:valores.tarifaCorridaKm,porMinuto:valores.tarifaCorridaMinuto,minimo:valores.tarifaCorridaMinimo,paradaExtra:valores.tarifaCorridaParada},frete:{porKm:{moto:valores.tarifaFreteMotoKm,carro:valores.tarifaFreteCarroKm,utilitario:valores.tarifaFreteUtilitarioKm,van:valores.tarifaFreteVanKm,caminhao:valores.tarifaFreteCaminhaoKm},minimo:{moto:valores.tarifaFreteMotoMin,carro:valores.tarifaFreteCarroMin,utilitario:valores.tarifaFreteUtilitarioMin,van:valores.tarifaFreteVanMin,caminhao:valores.tarifaFreteCaminhaoMin},paradaExtra:valores.tarifaFreteParada},dedicado:{porHora:valores.tarifaDedicadoHora},atualizadoEm:firebase.firestore.FieldValue.serverTimestamp(),atualizadoPor:auth.currentUser.uid};
+  const btn=document.getElementById("salvarTarifasBtn");if(btn){btn.disabled=true;btn.textContent="Salvando...";}
+  try{await db.collection("configuracoes").doc("tarifas").set(novo,{merge:true});await carregarTarifasFirestore();alert("Tabelas de valores salvas. Os próximos orçamentos usarão os novos valores.");}
+  catch(e){alert("Não foi possível salvar a tabela: "+(e.message||"verifique as regras do Firestore."));}
+  finally{if(btn){btn.disabled=false;btn.textContent="💾 Salvar tabelas de valores";}}
+}
+function renderTarifasAdmin(){
+  const c=tarifas.corrida,f=tarifas.frete,d=tarifas.dedicado;
+  const veiculos=[["moto","Moto"],["carro","Carro"],["utilitario","Utilitário"],["van","Van"],["caminhao","Caminhão"]].map(([key,nome])=>{const id=key[0].toUpperCase()+key.slice(1);return campoTarifa(`tarifaFrete${id}Km`,`${nome}: valor por km (R$)`,f.porKm[key])+campoTarifa(`tarifaFrete${id}Min`,`${nome}: valor mínimo (R$)`,f.minimo[key]);}).join("");
+  return `<div class="info">Edite os valores cobrados nos próximos orçamentos. Valores de pedidos já enviados não serão alterados.</div>
+  <h3>🚗 Corrida urbana</h3><div class="finance-grid">${campoTarifa("tarifaCorridaBase","Taxa base (R$)",c.base)}${campoTarifa("tarifaCorridaKm","Valor por km (R$)",c.porKm)}${campoTarifa("tarifaCorridaMinuto","Valor por minuto (R$)",c.porMinuto)}${campoTarifa("tarifaCorridaMinimo","Valor mínimo (R$)",c.minimo)}${campoTarifa("tarifaCorridaParada","Parada extra (R$)",c.paradaExtra)}</div>
+  <h3>📦 Frete por veículo</h3><div class="finance-grid">${veiculos}${campoTarifa("tarifaFreteParada","Parada extra no frete (R$)",f.paradaExtra)}</div>
+  <h3>🏍️ Moto dedicada</h3><div class="finance-grid">${campoTarifa("tarifaDedicadoHora","Valor por hora (R$)",d.porHora)}</div>
+  <button id="salvarTarifasBtn" class="green" onclick="salvarTarifasAdmin()">💾 Salvar tabelas de valores</button>`;
+}
 async function carregarAdmin(tipo){
   const box=$("adminConteudo"); box.innerHTML='<div class="info">⏳ Carregando...</div>';
   try{
-    if(tipo==="corridas"){
+    if(tipo==="tarifas"){await carregarTarifasFirestore();box.innerHTML=renderTarifasAdmin();return;}
+    if(tipo==="corridas"){ 
       const snap=await db.collection("fretes").get(); const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.criadoEm?.toMillis?.()||0)-(a.criadoEm?.toMillis?.()||0));
       box.innerHTML=rows.length?`<div style="overflow:auto"><table class="admin-table"><tr><th>Status</th><th>Serviço</th><th>Origem</th><th>Valor</th></tr>${rows.map(f=>`<tr><td>${f.status||"-"}</td><td>${f.modalidade||"-"}</td><td>${f.origem||"-"}</td><td>R$ ${Number(f.preco||0).toFixed(2).replace(".",",")}</td></tr>`).join("")}</table></div>`:'<div class="info">Nenhuma corrida cadastrada.</div>';
     } else if(tipo==="motoristas"){
       const snap=await db.collection("motoristas").get();
-      box.innerHTML=snap.size?`<div style="overflow:auto"><table class="admin-table"><tr><th>Nome</th><th>Veículo</th><th>Cidade</th><th>Status</th><th>Ação</th></tr>${snap.docs.map(d=>{const m=d.data();return `<tr><td>${m.nome||"-"}</td><td>${m.veiculo||"-"}<br>${m.placa||""}</td><td>${m.cidade||"-"}</td><td>${m.status||"pendente"}${m.online?" · 🟢 Online":""}</td><td>${m.status==="aprovado"?"Aprovado":`<button class="green" style="min-width:100px;padding:8px;margin:0" onclick="aprovarMotorista('${d.id}')">Aprovar</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="info">Nenhum motorista cadastrado.</div>';
-    } else if(tipo==="comissoes"){
+      box.innerHTML=snap.size?`<div style="overflow:auto"><table class="admin-table"><tr><th>Nome</th><th>Veículo</th><th>Cidade</th><th>Status</th><th>Ação</th></tr>${snap.docs.map(d=>{const m=d.data(),status=m.status||"pendente";let acao=status==="aprovado"?`<button class="red" style="min-width:100px;padding:8px;margin:0" onclick="bloquearMotorista('${d.id}')">Bloquear</button>`:status==="bloqueado"?`<button class="green" style="min-width:100px;padding:8px;margin:0" onclick="aprovarMotorista('${d.id}')">Reativar</button>`:`<button class="green" style="min-width:100px;padding:8px;margin:0" onclick="aprovarMotorista('${d.id}')">Aprovar</button> <button class="red" style="min-width:100px;padding:8px;margin:4px 0 0" onclick="bloquearMotorista('${d.id}')">Bloquear</button>`;return `<tr><td>${m.nome||"-"}</td><td>${m.veiculo||"-"}<br>${m.placa||""}</td><td>${m.cidade||"-"}</td><td>${status}${m.online?" · 🟢 Online":""}</td><td>${acao}</td></tr>`}).join("")}</table></div>`:'<div class="info">Nenhum motorista cadastrado.</div>';
+     } else if(tipo==="comissoes"){ 
       const snap=await db.collection("comissoes").orderBy("criadoEm","desc").limit(100).get();
       box.innerHTML=snap.size?`<div style="overflow:auto"><table class="admin-table"><tr><th>Motorista</th><th>Serviço</th><th>Bruto</th><th>Comissão</th><th>Status</th><th>Período</th></tr>${snap.docs.map(d=>{const x=d.data();return `<tr><td>${x.motoristaNome||x.motoristaId||"-"}</td><td>${x.freteId||d.id}</td><td>R$ ${Number(x.valorBruto||0).toFixed(2)}</td><td>R$ ${Number(x.valorComissao||0).toFixed(2)}</td><td>${x.status||"pendente"}</td><td>${x.periodo||"-"}${x.periodoFechado?" (fechado)":""}</td></tr>`}).join("")}</table></div>`:'<div class="info">Nenhuma comissão registrada.</div>';
     } else {
@@ -1114,11 +1161,16 @@ async function carregarAdmin(tipo){
 }
 async function aprovarMotorista(uid){
   if(!auth.currentUser)return;
-  try{await db.collection("motoristas").doc(uid).update({status:"aprovado",aprovadoEm:firebase.firestore.FieldValue.serverTimestamp(),aprovadoPor:auth.currentUser.uid});await carregarAdmin("motoristas");alert("Motorista aprovado.");}
+  try{await db.collection("motoristas").doc(uid).update({status:"aprovado",online:false,aprovadoEm:firebase.firestore.FieldValue.serverTimestamp(),aprovadoPor:auth.currentUser.uid,bloqueadoEm:firebase.firestore.FieldValue.delete(),bloqueadoPor:firebase.firestore.FieldValue.delete()});await carregarAdmin("motoristas");alert("Motorista aprovado/reativado.");}
   catch(e){alert("Não foi possível aprovar: "+(e.message||"verifique as regras do Firestore."));}
 }
+async function bloquearMotorista(uid){
+  if(!auth.currentUser)return;
+  if(!confirm("Bloquear este motorista? Ele ficará impedido de ficar online."))return;
+  try{await db.collection("motoristas").doc(uid).update({status:"bloqueado",online:false,bloqueadoEm:firebase.firestore.FieldValue.serverTimestamp(),bloqueadoPor:auth.currentUser.uid});await carregarAdmin("motoristas");alert("Motorista bloqueado.");}
+  catch(e){alert("Não foi possível bloquear: "+(e.message||"verifique as regras do Firestore."));}
+}
 function sairAdmin(){auth.signOut().then(()=>inicio());}
-
 function cliente(){
   if(!auth.currentUser){ papelAuth="cliente"; abrirAcesso(); return; }
   sections();
@@ -1130,17 +1182,8 @@ function cliente(){
   mostrarAreaClienteAutenticado();
 }
 
-function mostrarLoginCliente(){
-  $("authLoginBox").classList.remove("hidden");
-  $("authCadastroBox").classList.add("hidden");
-  $("authMensagem").textContent = "";
-}
-
-function mostrarCadastroCliente(){
-  $("authLoginBox").classList.add("hidden");
-  $("authCadastroBox").classList.remove("hidden");
-  $("authMensagem").textContent = "";
-}
+function mostrarLoginCliente(){ $("authLoginBox").classList.remove("hidden"); $("authCadastroBox").classList.add("hidden"); $("authMensagem").textContent=""; }
+function mostrarCadastroCliente(){ $("authLoginBox").classList.add("hidden"); $("authCadastroBox").classList.remove("hidden"); $("authMensagem").textContent=""; }
 
 function mostrarMensagemAuth(msg, erro=false){
   $("authMensagem").textContent = msg;
@@ -1381,7 +1424,7 @@ auth.onAuthStateChanged(async (user)=>{
       if(APP_MODE==="cliente" && papel!=="cliente") return;
       if(papel==="motorista" && APP_MODE==="motorista"){ motorista(); setTimeout(carregarFinanceiroMotorista,800); return; }
       if(papel==="cliente" && APP_MODE==="cliente"){ clienteUser=user; cliente(); return; }
-      if(papel==="motorista" && document.getElementById("motorista") && !$("motorista").classList.contains("hidden")){ await carregarMotorista(); atualizarPainel(); return; }
+      if(papel==="motorista" && document.getElementById("motorista") && !$("motorista").classList.contains("hidden")){await carregarMotorista();atualizarPainel();return;}
     }catch(e){}
     await carregarPerfilCliente(user);
     if($("clienteAuth")) mostrarAreaClienteAutenticado();
@@ -1422,11 +1465,12 @@ function alternarHistoricoMotorista(){
 }
 
 function nomeVeiculo(v){return {moto:"🏍️ Moto",carro:"🚗 Carro Porte Médio",utilitario:"🚚 Fiorino / Utilitário",van:"🚐 Van de Carga",caminhao:"🚛 Caminhão Baú"}[v]||v}
-function precoKm(v){return {moto:1.5,carro:2,utilitario:2.8,van:3.5,caminhao:5}[v]}
-function minimo(v){return {moto:10,carro:15,utilitario:25,van:40,caminhao:80}[v]}
+function precoKm(v){return Number(tarifas.frete.porKm[v]??TARIFAS_PADRAO.frete.porKm[v])}
+function minimo(v){return Number(tarifas.frete.minimo[v]??TARIFAS_PADRAO.frete.minimo[v])}
 
 function selecionarServico(tipo){
   $("modalidade").value = tipo;
+  aplicarTarifasNaInterface();
   if($("clienteServicosEscolha")) $("clienteServicosEscolha").classList.add("hidden");
   
   $("btnSvcCarga").classList.toggle("active", tipo === "carga");
@@ -1509,6 +1553,7 @@ async function calcular(){
   $("calcular").disabled=true; $("calcular").textContent="⏳ Processando cálculo...";
 
   try{
+    await carregarTarifasFirestore();
     let pontosGeocodificados = [];
     let p0 = await geo(`${o}, ${co}, SP, Brasil`);
     pontosGeocodificados.push({ tipo: "partida", rotulo: mod === "carga" ? "Coleta" : "Partida", end: `${o}, ${co}`, lat: p0.lat, lon: p0.lon });
@@ -1518,7 +1563,7 @@ async function calcular(){
 
     if(mod === "dedicado"){
       let horas = parseInt($("horasDedicado").value);
-      pCalculado = horas * 35;
+      pCalculado = horas * Number(tarifas.dedicado.porHora);
       let obs = $("obsDedicado").value.trim() || "Sem observações específicas.";
 
       const dataAgendada=$("dataDedicado").value;
@@ -1562,10 +1607,10 @@ async function calcular(){
       km = rota.distance / 1000;
       min = Math.round(rota.duration / 60);
       let paradasExtras = addrs.length - 1;
-      let taxaExtras = paradasExtras * 10;
+      let taxaExtras = paradasExtras * Number(mod==="passageiro"?tarifas.corrida.paradaExtra:tarifas.frete.paradaExtra);
 
       if(mod === "passageiro"){
-        pCalculado = Math.max(5 + (km * 2.2) + (min * 0.30), 8) + taxaExtras;
+        pCalculado = Math.max(Number(tarifas.corrida.base) + (km * Number(tarifas.corrida.porKm)) + (min * Number(tarifas.corrida.porMinuto)), Number(tarifas.corrida.minimo)) + taxaExtras;
       } else {
         let v = $("veiculo").value;
         pCalculado = Math.max(km * precoKm(v), minimo(v)) + taxaExtras;
@@ -1871,7 +1916,11 @@ async function carregarMotorista(){
   $("perfil").innerHTML=`<div class="detail">👤 <b>${m.nome||""}</b> | 🚗 ${m.veiculo||""} (${m.placa||""})</div>`;
   online=m.status==="aprovado" && (m.online===true || localStorage.getItem("fretego_online")==="true");
   statusOnline();
-  if(m.status!=="aprovado"){
+  if(m.status==="bloqueado"){
+    online=false; localStorage.setItem("fretego_online","false");
+    $("onlineBtn").disabled=true; $("onlineBtn").textContent="🚫 Motorista bloqueado";
+    $("status").className="status offline"; $("status").textContent="⛔ CADASTRO BLOQUEADO";
+  }else if(m.status!=="aprovado"){
     $("onlineBtn").disabled=true; $("onlineBtn").textContent="⏳ Aguardando aprovação";
     $("status").className="status offline"; $("status").textContent="🕒 CADASTRO EM ANÁLISE";
   }else{
@@ -1880,25 +1929,21 @@ async function carregarMotorista(){
   atualizarPainel()
 }
 function editarMotorista(){$("cadastro").classList.remove("hidden");$("meuCadastro").classList.add("hidden")}
-
 async function toggleOnline(){
   desbloquearAudioNotificacao();
   if(!auth.currentUser){alert("Entre na sua conta de motorista.");return;}
-  const m=JSON.parse(localStorage.getItem("fretego_motorista")||"{}");
+  let m=JSON.parse(localStorage.getItem("fretego_motorista")||"{}");
+  try{const atual=await db.collection("motoristas").doc(auth.currentUser.uid).get();if(!atual.exists){alert("Cadastro de motorista não encontrado.");return;}m=atual.data();localStorage.setItem("fretego_motorista",JSON.stringify(m));}
+  catch(e){alert("Não foi possível verificar a situação do cadastro. Tente novamente.");return;}
+  if(m.status==="bloqueado"){online=false;localStorage.setItem("fretego_online","false");statusOnline();alert("Seu cadastro está bloqueado. Fale com o suporte FreteGo.");return;}
   if(m.status!=="aprovado"){alert("Seu cadastro ainda aguarda aprovação administrativa. Você poderá ficar online após a aprovação.");return;}
   const proximo=!online;
   try{
-    const r=await functions.httpsCallable("alternarOnlineSeguro")({online:proximo});
-    online=!!r.data.online; localStorage.setItem("fretego_online",String(online));
-    if(!online){pararAlertaSonoro();driverAlertPending.clear();driverAlertKnown.clear();}
-    m.online=online; localStorage.setItem("fretego_motorista",JSON.stringify(m));
-    statusOnline(); atualizarPainel();
+    const r=await functions.httpsCallable("alternarOnlineSeguro")({online:proximo});online=!!r.data.online;localStorage.setItem("fretego_online",String(online));if(!online){pararAlertaSonoro();driverAlertPending.clear();driverAlertKnown.clear();}m.online=online;localStorage.setItem("fretego_motorista",JSON.stringify(m));statusOnline();atualizarPainel();
   }catch(e){alert("Não foi possível alterar seu status: "+(e.message||"tente novamente."));}
 }
-
 function statusOnline(){
-  $("status").className="status "+(online?"online":"offline");
-  $("status").textContent=online?"🟢 ONLINE — Lote de Chamadas Ativo":"⚪ OFFLINE";
+  $("status").className="status "+(online?"online":"offline"); $("status").textContent=online?"🟢 ONLINE — Lote de Chamadas Ativo":"⚪ OFFLINE";
   $("onlineBtn").className=online?"red":"green";
   $("onlineBtn").textContent=online?"🔴 Ficar Offline":"🟢 Ficar Online"
 }
@@ -2256,6 +2301,7 @@ document.addEventListener("keydown",(event)=>{
 });
 
 document.addEventListener("DOMContentLoaded",()=>{
+  carregarTarifasFirestore();
   carregarMotorista();
   if(clienteOrderId) ouvirPedidoCliente(clienteOrderId);
 });
