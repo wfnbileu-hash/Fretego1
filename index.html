@@ -1942,7 +1942,7 @@ function atualizarCliente(){
   $("clienteInfo").innerHTML = infoHtml;
   
   $("clienteMotorista").innerHTML=f.motorista?`<div class="success"><h3>👤 Condutor: ${f.motorista.nome}</h3><div class="detail">🚗 ${f.motorista.veiculo} (${f.motorista.placa})</div><button class="green">📞 WhatsApp: ${f.motorista.telefone}</button></div>`:"<div class='info'>Aguardando confirmação de um motorista próximo...</div>";
-  i  if (pontos.length) {
+     if (pontos.length) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const mapaEl = $("mapaCliente");
