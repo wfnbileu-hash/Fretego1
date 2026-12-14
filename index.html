@@ -1719,6 +1719,20 @@ async function consultarPosicaoMotoristaCliente(orderId){
   }
 }
 
+function iniciarRastreamentoCliente(orderId){
+  if(!orderId) return;
+
+  if(clienteGpsTimer){
+    clearInterval(clienteGpsTimer);
+    clienteGpsTimer=null;
+  }
+
+  consultarPosicaoMotoristaCliente(orderId);
+
+  clienteGpsTimer=setInterval(()=>{
+    consultarPosicaoMotoristaCliente(orderId);
+  },5000);
+}
 let listenerNotificacoes=null;
 let listenerNotificacoesDriver=null;
 let ultimoEstadoNotificacao={};
