@@ -1338,6 +1338,7 @@ async function descobrirPedidoAtivoCliente(){
 }
 
 function sairCliente(){
+  pararRastreamentoCliente();
   if(listenerHistoricoCliente){ listenerHistoricoCliente(); listenerHistoricoCliente=null; }
   if(listenerCliente){ listenerCliente(); listenerCliente=null; }
   clienteOrderId=null;
