@@ -1942,14 +1942,26 @@ function atualizarCliente(){
   $("clienteInfo").innerHTML = infoHtml;
   
   $("clienteMotorista").innerHTML=f.motorista?`<div class="success"><h3>👤 Condutor: ${f.motorista.nome}</h3><div class="detail">🚗 ${f.motorista.veiculo} (${f.motorista.placa})</div><button class="green">📞 WhatsApp: ${f.motorista.telefone}</button></div>`:"<div class='info'>Aguardando confirmação de um motorista próximo...</div>";
-  if(!mapaCliente && pontos.length){
-  setTimeout(()=>{
-    desenharMapa("mapaCliente", pontos, rota);
-    if(clienteOrderId) consultarPosicaoMotoristaCliente(clienteOrderId);
-  },100);
-}else if(clienteOrderId && mapaCliente){
-  consultarPosicaoMotoristaCliente(clienteOrderId);
-}
+  i  if (pontos.length) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const mapaEl = $("mapaCliente");
+        
+        if (!mapaEl || !mapaEl.getClientRects().length) return;
+        
+        if (!mapaCliente) {
+          desenharMapa("mapaCliente", pontos, rota);
+        }
+        
+        if (mapaCliente) {
+          mapaCliente.invalidateSize();
+          if (clienteOrderId) {
+            consultarPosicaoMotoristaCliente(clienteOrderId);
+          }
+        }
+      });
+    });
+  }
 }
 
 async function carregarFinanceiroMotorista(){
