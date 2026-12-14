@@ -2248,19 +2248,6 @@ function iniciarGPSMotorista() {
   },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
 }
 function pararGPSMotorista(){
-  if(driverGpsWatchId!==null && navigator.geolocation){
-    navigator.geolocation.clearWatch(driverGpsWatchId);
-  }
-
-  driverGpsWatchId=null;
-  driverPosicao=null;
-  driverGpsLastSentAt=0;
-}
-function obterPosicaoMotorista(){
-  return new Promise((resolve,reject)=>{
-    if(!navigator.geolocation)return reject(new Error("GPS não disponível neste aparelho."));
-    if(driverPosicao)return resolve(driverPosicao);
-    navigator.geolocation.getCurrentPosition(p=>{driverPosicao=p.coords;resolve(p.coords)},e=>reject(new Error("Ative a localização do celular para liberar a etapa.")),{enableHighAccuracy:true,timeout:10000,maximumAge:5000});
   });
 }
 async function atualizarGPSMotorista(f){
