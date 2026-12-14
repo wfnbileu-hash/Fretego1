@@ -2147,6 +2147,7 @@ function ouvirPedidoMotoristaAtivo(orderId){
 
 let driverPosicao=null;
 let driverGpsWatchId=null;
+let driverGpsLastSentAt = 0;
 const RAIO_LIBERACAO_METROS=200;
 
 function distanciaMetros(lat1,lon1,lat2,lon2){
