@@ -1685,6 +1685,39 @@ function desenharMapa(id, pontos, r){
   if(bounds.length) m.fitBounds(bounds, {padding:[30,30]});
   if(id==="mapa") mapa=m; else mapaCliente=m;
 }
+function pararRastreamentoCliente(){
+  if(clienteGpsTimer){
+    clearInterval(clienteGpsTimer);
+    clienteGpsTimer=null;
+  }
+  if(mapaCliente && marcadorMotoristaCliente){
+    mapaCliente.removeLayer(marcadorMotoristaCliente);
+  }
+  marcadorMotoristaCliente=null;
+}
+
+async function consultarPosicaoMotoristaCliente(orderId){
+  if(!orderId || orderId!==clienteOrderId || !clienteUser || !frete) return;
+  if(!["aceito","em_rota","coletado"].includes(frete.status)) return;
+
+  try{
+    const resposta=await consultarRastreamentoClienteFn({freteId:orderId});
+    const gps=resposta.data?.rastreamento;
+    if(!gps || orderId!==clienteOrderId || !mapaCliente) return;
+
+    const posicao=[gps.latitude,gps.longitude];
+
+    if(marcadorMotoristaCliente){
+      marcadorMotoristaCliente.setLatLng(posicao);
+    }else{
+      marcadorMotoristaCliente=L.marker(posicao)
+        .addTo(mapaCliente)
+        .bindPopup("📍 Localização do motorista");
+    }
+  }catch(e){
+    console.warn("Não foi possível atualizar a localização do motorista:",e);
+  }
+}
 
 let listenerNotificacoes=null;
 let listenerNotificacoesDriver=null;
