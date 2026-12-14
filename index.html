@@ -2238,7 +2238,13 @@ function iniciarGPSMotorista() {
 }
 
 function pararGPSMotorista(){
-  });
+  if(driverGpsWatchId!==null && navigator.geolocation){
+    navigator.geolocation.clearWatch(driverGpsWatchId);
+  }
+
+  driverGpsWatchId=null;
+  driverPosicao=null;
+  driverGpsLastSentAt=0;
 }
 async function atualizarGPSMotorista(f){
   const box=$("gpsMotoristaBox"), btn=$("acaoMotorista");
