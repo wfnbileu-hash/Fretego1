@@ -1457,10 +1457,6 @@ auth.onAuthStateChanged(async (user)=>{
       listenerHistoricoCliente = null;
     }
     
-    clienteOrderId = null;
-    frete = null;
-    localStorage.removeItem("fretego_cliente_order_id");
-    
     if ($("clienteAuth")) {
       $("clienteAuth").classList.remove("hidden");
       $("clienteApp").classList.add("hidden");
