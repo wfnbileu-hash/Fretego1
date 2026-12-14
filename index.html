@@ -1339,6 +1339,10 @@ async function descobrirPedidoAtivoCliente(){
 
 function sairCliente(){
   pararRastreamentoCliente();
+    if(mapaCliente){
+    mapaCliente.remove();
+    mapaCliente=null;
+  }
   if(listenerHistoricoCliente){ listenerHistoricoCliente(); listenerHistoricoCliente=null; }
   if(listenerCliente){ listenerCliente(); listenerCliente=null; }
   clienteOrderId=null;
