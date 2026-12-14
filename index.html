@@ -2236,17 +2236,7 @@ function iniciarGPSMotorista() {
     timeout: 15000
   });
 }
-  if(driverGpsWatchId!==null || !navigator.geolocation)return;
-  driverGpsWatchId=navigator.geolocation.watchPosition(pos=>{
-    driverPosicao=pos.coords;
-    if(driverOrderId){
-      db.collection("fretes").doc(driverOrderId).get().then(s=>{if(s.exists){renderDriver({id:s.id,...s.data()});}}).catch(()=>{});
-    }
-  },err=>{
-    const box=$("gpsMotoristaBox");
-    if(box) box.innerHTML="⚠️ GPS indisponível. Ative a localização do celular para liberar as etapas.";
-  },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
-}
+
 function pararGPSMotorista(){
   });
 }
