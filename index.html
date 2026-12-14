@@ -1830,6 +1830,14 @@ function ouvirPedidoCliente(orderId){
       }
       ultimoEstadoNotificacao[chave]=estado;
       atualizarCliente();
+      if(
+  frete.motoristaId &&
+  ["aceito","em_rota","coletado"].includes(frete.status)
+){
+  iniciarRastreamentoCliente(doc.id);
+}else{
+  pararRastreamentoCliente();
+}
     } else {
       alert("Este pedido foi cancelado.");
       novoPedidoCliente();
