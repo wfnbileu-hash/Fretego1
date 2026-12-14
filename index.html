@@ -1439,10 +1439,34 @@ auth.onAuthStateChanged(async (user)=>{
     }catch(e){}
     await carregarPerfilCliente(user);
     if($("clienteAuth")) mostrarAreaClienteAutenticado();
-  }else{
-    if($("clienteAuth")){ $("clienteAuth").classList.remove("hidden"); $("clienteApp").classList.add("hidden"); }
+  } else {
+    pararRastreamentoCliente();
+    
+    if (mapaCliente) {
+      mapaCliente.remove();
+      mapaCliente = null;
+    }
+    
+    if (listenerCliente) {
+      listenerCliente();
+      listenerCliente = null;
+    }
+    
+    if (listenerHistoricoCliente) {
+      listenerHistoricoCliente();
+      listenerHistoricoCliente = null;
+    }
+    
+    clienteOrderId = null;
+    frete = null;
+    localStorage.removeItem("fretego_cliente_order_id");
+    
+    if ($("clienteAuth")) {
+      $("clienteAuth").classList.remove("hidden");
+      $("clienteApp").classList.add("hidden");
+    }
   }
-});
+  });
 
 
 function motorista(){
