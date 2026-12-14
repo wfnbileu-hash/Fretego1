@@ -2309,7 +2309,10 @@ async function cancelarAceite(){
   if(!driverOrderId || !auth.currentUser) return;
   try{
     await functions.httpsCallable("cancelarFreteSeguro")({orderId:driverOrderId});
-    driverOrderId=null; atualizarAbaCorridaAtiva(); localStorage.removeItem("fretego_driver_order_id");
+    pararGPSMotorista();
+driverOrderId=null;
+atualizarAbaCorridaAtiva();
+localStorage.removeItem("fretego_driver_order_id");
     if(listenerDriverActive){listenerDriverActive();listenerDriverActive=null;}
     $("viagemMotorista").classList.add("hidden"); atualizarPainel();
   }catch(e){alert("Não foi possível cancelar: "+(e.message||"verifique as regras de cancelamento."));}
