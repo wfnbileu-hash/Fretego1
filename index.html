@@ -2116,7 +2116,22 @@ function ouvirPedidoMotoristaAtivo(orderId){
   listenerDriverActive = db.collection("fretes").doc(orderId).onSnapshot((doc) => {
     if(doc.exists){
       const data = { id: doc.id, ...doc.data() };
-      if(data.status === "disponivel"){
+      const motoristaAtual = auth.currentUser?.uid;
+
+      const statusEncerrado = [
+        "disponivel",
+        "entregue",
+        "concluido",
+        "concluida",
+        "cancelado",
+        "cancelada"
+      ].includes(String(data.status || "").toLowerCase());
+
+      const motoristaDiferente =
+        !motoristaAtual || data.motoristaId !== motoristaAtual;
+
+      if(statusEncerrado || motoristaDiferente){
+        pararGPSMotorista();
         atualizarRegraCancelamentoMotorista(null);
         driverOrderId = null;
         atualizarAbaCorridaAtiva();
@@ -2124,17 +2139,21 @@ function ouvirPedidoMotoristaAtivo(orderId){
         $("viagemMotorista").classList.add("hidden");
         carregarHistoricoMotorista();
         atualizarPainel();
-      } else {
-        pararAlertaSonoro();
-        driverAlertPending.clear();
-        atualizarRegraCancelamentoMotorista(data);
-        $("lista").innerHTML = "<div class='info'>Você possui um serviço ativo em andamento abaixo.</div>";
-        $("viagemMotorista").classList.remove("hidden");
-        renderDriver(data);
+        return;
       }
+
+      pararAlertaSonoro();
+      driverAlertPending.clear();
+      atualizarRegraCancelamentoMotorista(data);
+      $("lista").innerHTML = "<div class='info'>Você possui um serviço ativo em andamento abaixo.</div>";
+      $("viagemMotorista").classList.remove("hidden");
+      renderDriver(data);
+
     } else {
+      pararGPSMotorista();
       atualizarRegraCancelamentoMotorista(null);
-      driverOrderId = null;atualizarAbaCorridaAtiva();
+      driverOrderId = null;
+      atualizarAbaCorridaAtiva();
       localStorage.removeItem("fretego_driver_order_id");
       $("viagemMotorista").classList.add("hidden");
       atualizarPainel();
