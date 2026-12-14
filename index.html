@@ -1704,7 +1704,15 @@ async function consultarPosicaoMotoristaCliente(orderId){
   try{
     const resposta=await consultarRastreamentoClienteFn({freteId:orderId});
     const gps=resposta.data?.rastreamento;
-    if(!gps || orderId!==clienteOrderId || !mapaCliente) return;
+    if(orderId!==clienteOrderId || !mapaCliente) return;
+
+if(!gps){
+  if(marcadorMotoristaCliente){
+    mapaCliente.removeLayer(marcadorMotoristaCliente);
+    marcadorMotoristaCliente=null;
+  }
+  return;
+}
 
     const posicao=[gps.latitude,gps.longitude];
 
