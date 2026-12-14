@@ -2168,7 +2168,74 @@ function pontoAlvoEtapa(f){
   if(f.etapa===3){ const ds=destinosFrete(f); return ds[indiceDestinoAtual(f)] || null; }
   return null;
 }
-function iniciarGPSMotorista(){
+function iniciarGPSMotorista() {
+  if (driverGpsWatchId !== null || !navigator.geolocation) return;
+  
+  driverGpsWatchId = navigator.geolocation.watchPosition(pos => {
+    driverPosicao = pos.coords;
+    
+    if (driverOrderId && auth.currentUser) {
+      const agora = Date.now();
+      
+      if (agora - driverGpsLastSentAt >= 5000) {
+        driverGpsLastSentAt = agora;
+        
+        atualizarRastreamentoFreteFn({
+          orderId: driverOrderId,
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          heading: pos.coords.heading,
+          speed: pos.coords.speed
+        }).catch(erro => {
+          console.warn("Não foi possível enviar a posição GPS:", erro);
+        });
+      }
+      
+      db.collection("fretes").doc(driverOrderId).get()
+        .then(s => {
+          if (!s.exists) {
+            pararGPSMotorista();
+            return;
+          }
+          
+          const data = { id: s.id, ...s.data() };
+          
+          const statusEncerrado = [
+            "disponivel",
+            "entregue",
+            "concluido",
+            "concluida",
+            "cancelado",
+            "cancelada"
+          ].includes(String(data.status || "").toLowerCase());
+          
+          if (
+            data.motoristaId !== auth.currentUser?.uid ||
+            statusEncerrado
+          ) {
+            pararGPSMotorista();
+            return;
+          }
+          
+          renderDriver(data);
+        })
+        .catch(() => {});
+    }
+    
+  }, err => {
+    const box = $("gpsMotoristaBox");
+    
+    if (box) {
+      box.innerHTML = "⚠️ GPS indisponível. Ative a localização do celular para liberar as etapas.";
+    }
+    
+  }, {
+    enableHighAccuracy: true,
+    maximumAge: 5000,
+    timeout: 15000
+  });
+}
   if(driverGpsWatchId!==null || !navigator.geolocation)return;
   driverGpsWatchId=navigator.geolocation.watchPosition(pos=>{
     driverPosicao=pos.coords;
