@@ -747,6 +747,8 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 const functions = firebase.app().functions("us-central1");
+const atualizarRastreamentoFreteFn =
+  functions.httpsCallable("atualizarRastreamentoFrete");
 const APP_MODE = (()=>{
   const app = new URLSearchParams(window.location.search).get("app");
   const path = window.location.pathname.split("/").pop().toLowerCase();
