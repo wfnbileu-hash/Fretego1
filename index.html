@@ -2307,6 +2307,10 @@ function iniciarGPSMotorista() {
   
   driverGpsWatchId = navigator.geolocation.watchPosition(pos => {
     driverPosicao = pos.coords;
+    console.log("[GPS motorista] Posição obtida:", {
+      coordenadasValidas: Number.isFinite(pos.coords.latitude) && Number.isFinite(pos.coords.longitude),
+      orderId: driverOrderId
+    });
     
     if (driverOrderId && auth.currentUser) {
       const agora = Date.now();
@@ -2314,16 +2318,36 @@ function iniciarGPSMotorista() {
       if (agora - driverGpsLastSentAt >= 5000) {
         driverGpsLastSentAt = agora;
         
-        atualizarRastreamentoFreteFn({
+        const dadosRastreamento = {
           orderId: driverOrderId,
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
           heading: pos.coords.heading,
           speed: pos.coords.speed
-        }).catch(erro => {
-          console.warn("Não foi possível enviar a posição GPS:", erro);
+        };
+        
+        console.log("[GPS motorista] Iniciando chamada atualizarRastreamentoFrete:", {
+          orderId: dadosRastreamento.orderId
         });
+        
+        atualizarRastreamentoFreteFn(dadosRastreamento)
+          .then(resposta => {
+            console.log("[GPS motorista] Callable retornou sucesso:", {
+              orderId: dadosRastreamento.orderId,
+              resposta: resposta.data
+            });
+          })
+          .catch(erro => {
+            console.error("[GPS motorista] Falha na callable atualizarRastreamentoFrete:", {
+              orderId: dadosRastreamento.orderId,
+              code: erro?.code,
+              message: erro?.message,
+              details: erro?.details,
+              stack: erro?.stack,
+              erroCompleto: erro
+            });
+          });
       }
       
       db.collection("fretes").doc(driverOrderId).get()
