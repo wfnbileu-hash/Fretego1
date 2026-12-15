@@ -2289,6 +2289,30 @@ function distanciaMetros(lat1,lon1,lat2,lon2){
   const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.sqrt(a));
 }
+function obterPosicaoMotorista() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Geolocalização não está disponível neste dispositivo."));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        driverPosicao = pos.coords;
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude
+        });
+      },
+      erro => reject(erro),
+      {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000
+      }
+    );
+  });
+}
 function pontoOrigem(f){return (f.pontos||[]).find(p=>p.tipo==="origem") || (f.pontos||[])[0] || null;}
 function destinosFrete(f){return (f.pontos||[]).filter(p=>p.tipo==="destino");}
 function indiceDestinoAtual(f){
